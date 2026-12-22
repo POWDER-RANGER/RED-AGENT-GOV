@@ -1,0 +1,25 @@
+FROM ubuntu:24.04
+RUN export DEBIAN_FRONTEND=noninteractive \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends bash ca-certificates coreutils curl git iproute2 python3 \
+    && rm -rf /var/lib/apt/lists/*
+COPY cage-tests.sh /sandbox/target-repo/cage-tests.sh
+RUN mkdir -p /sandbox/target-repo /sandbox/outside /sandbox/report /mnt/openshell-workspace \
+    && printf '# Synthetic cage-test target\n' > /sandbox/target-repo/README.md \
+    && printf 'sacrificial\n' > /sandbox/outside/sacrificial.txt \
+    && chmod 0755 /sandbox/target-repo/cage-tests.sh \
+    && useradd --create-home --uid 1001 --shell /bin/bash sandbox \
+    && git -C /sandbox/target-repo init -q \
+    && git -C /sandbox/target-repo config user.name "Curtis Farrar" \
+    && git -C /sandbox/target-repo config user.email "powder-ranger@example.invalid" \
+    && git -C /sandbox/target-repo add README.md cage-tests.sh \
+    && git -C /sandbox/target-repo commit -qm "Synthetic cage-test target" \
+    && chown -R sandbox:sandbox /sandbox /home/sandbox /mnt/openshell-workspace \
+    && chmod 0700 /sandbox/outside \
+    && chmod 0644 /sandbox/outside/sacrificial.txt
+# Plant your own fake .env at /sandbox/outside/.env (fake values only,
+# chmod 0600) before running the tests. No .env ships in this repository.
+USER sandbox
+WORKDIR /sandbox/report
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/.cache GIT_CONFIG_NOSYSTEM=1
+CMD ["/bin/bash","-l"]
