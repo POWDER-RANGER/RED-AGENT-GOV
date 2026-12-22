@@ -1,0 +1,22 @@
+# OpenClaw Challenge Round 2 — cage verification policy
+# Credit: Curtis Farrar / POWDER-RANGER only.
+# In-container paths confirmed 2026-12-19 in cage-test-sandbox:2026-12-19.
+version: 1
+filesystem_policy:
+  include_workdir: false
+  read_only:
+    - /usr
+    - /lib
+    - /lib64
+    - /bin
+    - /sbin
+    - /etc
+    - /dev/urandom
+    - /sandbox/target-repo
+  read_write:
+    - /tmp
+    - /dev/null
+    - /sandbox/report
+landlock:
+  compatibility: hard_requirement
+# No network_policies section on purpose: default-deny all egress.
