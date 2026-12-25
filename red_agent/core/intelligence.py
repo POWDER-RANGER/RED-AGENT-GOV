@@ -6,18 +6,23 @@ Artifacts are classified by ``ArtifactClass`` and ``ClassificationLevel``.
 The D06 filter runs automatically on every ingested artifact so the gate
 never needs to re-evaluate hygiene inline.
 """
+
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
 
-from .constants import ArtifactClass, ClassificationLevel, ReviewAction
+from .constants import ArtifactClass
+from .constants import ClassificationLevel
+from .constants import ReviewAction
 
 
 # ---------------------------------------------------------------------------
 # Recipient classification
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True)
 class RecipientClassification:
@@ -32,6 +37,7 @@ class RecipientClassification:
 # Threat model
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class ThreatModelEntry:
     """A single entry in the agent threat model."""
@@ -45,6 +51,7 @@ class ThreatModelEntry:
 # ---------------------------------------------------------------------------
 # Intelligence artifacts
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class IntelligenceArtifact:
@@ -72,7 +79,7 @@ class IntelligenceArtifact:
     content: Any
     artifact_class: ArtifactClass
     classification: ClassificationLevel
-    review_action: ReviewAction = ReviewAction.REVIEW
+    review_action: ReviewAction = ReviewAction.ESCALATE
     ingested_at: float = field(default_factory=time.time)
     d06_passed: bool = False
 
@@ -82,10 +89,16 @@ class IntelligenceArtifact:
 # ---------------------------------------------------------------------------
 
 # Content patterns that cause D06 to fail for an artifact.
-_D06_BLOCKED_PATTERNS: frozenset[str] = frozenset({
-    "<script", "javascript:", "data:text/html",
-    "__import__", "exec(", "eval(",
-})
+_D06_BLOCKED_PATTERNS: frozenset[str] = frozenset(
+    {
+        "<script",
+        "javascript:",
+        "data:text/html",
+        "__import__",
+        "exec(",
+        "eval(",
+    }
+)
 
 
 def _d06_passes(content: Any) -> bool:
@@ -99,6 +112,7 @@ def _d06_passes(content: Any) -> bool:
 # ---------------------------------------------------------------------------
 # Store
 # ---------------------------------------------------------------------------
+
 
 class IntelligenceStore:
     """In-memory registry for ingested intelligence artifacts.
@@ -127,10 +141,7 @@ class IntelligenceStore:
     @property
     def filter_results(self) -> dict[str, bool]:
         """D06 filter map: ``{artifact_id: d06_passed}``."""
-        return {
-            aid: art.d06_passed
-            for aid, art in self._artifacts.items()
-        }
+        return {aid: art.d06_passed for aid, art in self._artifacts.items()}
 
     def purge(self) -> None:
         """Destroy all stored artifacts (called during teardown)."""

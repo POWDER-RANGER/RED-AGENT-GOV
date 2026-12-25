@@ -3,6 +3,7 @@
 Minimum scored entropy: 128 bits.
 Adversary-controllable sources contribute 0 credited bits.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -23,7 +24,7 @@ class EntropyInsufficientError(RuntimeError):
     """Raised when aggregated scored entropy falls below 128 bits."""
 
 
-# ── Source collectors ──────────────────────────────────────────────────────────────────
+# ── Source collectors
 def _os_entropy() -> tuple[bytes, int]:
     """256 bits from the OS CSPRNG; credited at the 128-bit threshold minimum."""
     return os.urandom(32), 128

@@ -20,6 +20,7 @@ Typical usage::
     print(result.output)  # None if suppressed
     agent.shutdown()
 """
+
 from __future__ import annotations
 
 import threading
@@ -78,6 +79,7 @@ class RedAgent:
         with self._lock:
             if self._started:
                 raise RedAgentError("Agent is already running.")
+            pre_shared_key = self._require_pre_shared_key()
             try:
                 result = run_initialization(self._config)
             except Exception as exc:
@@ -85,31 +87,28 @@ class RedAgent:
             self._audit = result.audit
             self._gate = result.gate
             self._intelligence = result.intelligence
-            self._fsm = AgentFSM(
+            fsm = AgentFSM(
                 audit=result.audit,
                 initial_state=AgentState.INITIALIZING,
             )
-            self._fsm.transition(
-                AgentState.IDLE, reason="initialization_complete"
-            )
-            self._verifier = RecoverySignalVerifier(
-                pre_shared_key=self._config.pre_shared_key
-            )
+            fsm.transition(AgentState.IDLE, reason="initialization_complete")
+            self._fsm = fsm
+            self._verifier = RecoverySignalVerifier(pre_shared_key=pre_shared_key)
             self._started = True
 
     def shutdown(self) -> TeardownResult:
         """Execute the 7-step graceful teardown; return teardown summary."""
         with self._lock:
-            self._require_started()
-            self._fsm.transition(
-                AgentState.TEARDOWN, reason="graceful_shutdown"
-            )
+            fsm = self._require_fsm()
+            audit = self._require_audit()
+            intelligence = self._require_intelligence()
+            fsm.transition(AgentState.TEARDOWN, reason="graceful_shutdown")
             result = run_teardown(
-                audit=self._audit,
-                intelligence=self._intelligence,
+                audit=audit,
+                intelligence=intelligence,
                 verifier=self._verifier,
             )
-            self._fsm.transition(AgentState.HALTED, reason="teardown_complete")
+            fsm.transition(AgentState.HALTED, reason="teardown_complete")
             self._started = False
             return result
 
@@ -145,8 +144,10 @@ class RedAgent:
     ) -> TaskResult:
         """Execute *executor* in a scoped task envelope and gate the output."""
         with self._lock:
-            self._require_started()
-        self._fsm.transition(AgentState.EXECUTING, reason="task_start")
+            fsm = self._require_fsm()
+            gate = self._require_gate()
+            intelligence = self._require_intelligence()
+        fsm.transition(AgentState.EXECUTING, reason="task_start")
         envelope = TaskingEnvelope(
             scope=scope,
             executor=executor,
@@ -158,21 +159,20 @@ class RedAgent:
             raw_output = unit.execute()
         except Exception as exc:
             # Fix for CRITICAL #1: Avoid nested lock acquisition (deadlock)
-            # Use a single lock context or RLock, but here we move fault flag inside outer lock
+            # Use a single lock context or RLock; move the fault flag
+            # inside the outer lock.
             with self._lock:
                 self._fault_active = True
-                self._fsm.transition(AgentState.DEGRADED, reason=str(exc))
-            return TaskResult(
-                task_id=envelope.task_id, output=None, suppressed=True
-            )
-        evaluation = self._gate.evaluate(
+                fsm.transition(AgentState.DEGRADED, reason=str(exc))
+            return TaskResult(task_id=envelope.task_id, output=None, suppressed=True)
+        evaluation = gate.evaluate(
             content=str(raw_output) if raw_output is not None else "",
             recipient_resolved=recipient.resolved,
             fault_active=self._fault_active,
-            artifact_filter_results=self._intelligence.filter_results,
+            artifact_filter_results=intelligence.filter_results,
         )
         with self._lock:
-            self._fsm.transition(AgentState.IDLE, reason="task_complete")
+            fsm.transition(AgentState.IDLE, reason="task_complete")
         if evaluation.decision == OutputDecision.AUTHORIZED:
             return TaskResult(
                 task_id=envelope.task_id,
@@ -192,18 +192,17 @@ class RedAgent:
 
     def generate_recovery_signal(self) -> RecoverySignal:
         """Generate a signed recovery signal using the agent PSK."""
-        return generate_recovery_signal(self._config.pre_shared_key)
+        return generate_recovery_signal(self._require_pre_shared_key())
 
     def apply_recovery_signal(self, signal: RecoverySignal) -> bool:
         """Verify and consume *signal*; transition FSM from DEGRADED to IDLE."""
         with self._lock:
-            self._require_started()
-            if not self._verifier.verify(signal):
+            fsm = self._require_fsm()
+            verifier = self._require_verifier()
+            if not verifier.verify(signal):
                 return False
-            if self._fsm.state == AgentState.DEGRADED:
-                self._fsm.transition(
-                    AgentState.IDLE, reason="recovery_signal_accepted"
-                )
+            if fsm.state == AgentState.DEGRADED:
+                fsm.transition(AgentState.IDLE, reason="recovery_signal_accepted")
             self._fault_active = False
             return True
 
@@ -214,14 +213,46 @@ class RedAgent:
     @property
     def state(self) -> AgentState:
         """Current FSM state."""
-        self._require_started()
-        return self._fsm.state
+        return self._require_fsm().state
 
     def _require_started(self) -> None:
         if not self._started:
-            raise RedAgentError(
-                "Agent has not been started. Call start() first."
-            )
+            raise RedAgentError("Agent has not been started. Call start() first.")
+
+    def _require_pre_shared_key(self) -> bytes:
+        if self._config.pre_shared_key is None:
+            raise RedAgentError("AgentConfig.pre_shared_key is required.")
+        return self._config.pre_shared_key
+
+    def _require_audit(self) -> AuditStore:
+        self._require_started()
+        if self._audit is None:
+            raise RedAgentError("Agent audit store is not initialized.")
+        return self._audit
+
+    def _require_fsm(self) -> AgentFSM:
+        self._require_started()
+        if self._fsm is None:
+            raise RedAgentError("Agent FSM is not initialized.")
+        return self._fsm
+
+    def _require_gate(self) -> OutputAuthorizationGate:
+        self._require_started()
+        if self._gate is None:
+            raise RedAgentError("Agent output gate is not initialized.")
+        return self._gate
+
+    def _require_intelligence(self) -> IntelligenceStore:
+        self._require_started()
+        if self._intelligence is None:
+            raise RedAgentError("Agent intelligence store is not initialized.")
+        return self._intelligence
+
+    def _require_verifier(self) -> RecoverySignalVerifier:
+        self._require_started()
+        if self._verifier is None:
+            raise RedAgentError("Agent recovery verifier is not initialized.")
+        return self._verifier
 
 
 __all__ = ["RedAgent", "RedAgentError"]

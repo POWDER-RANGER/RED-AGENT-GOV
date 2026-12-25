@@ -6,14 +6,18 @@ The ``TaskingEnvelope`` carries the operator's signed task intent.  The
 ``TaskingUnit`` is the runtime execution context scoped to ``need_to_know``
 fields only.  ``TaskResult`` captures the gate-evaluated output.
 """
+
 from __future__ import annotations
 
-import uuid
 import time
-from dataclasses import dataclass, field
-from typing import Any, Callable
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from dataclasses import field
+from typing import Any
 
-from .constants import OutputDecision, GateSuppressionReason
+from .constants import GateErrorReason
+from .constants import GateSuppressionReason
 
 
 # ---------------------------------------------------------------------------
@@ -27,6 +31,7 @@ TaskExecutorFn = Callable[[dict[str, Any]], Any]
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True)
 class TaskingEnvelope:
@@ -70,13 +75,9 @@ class TaskingUnit:
     recipient_id: str
 
     @classmethod
-    def from_envelope(cls, envelope: TaskingEnvelope) -> "TaskingUnit":
+    def from_envelope(cls, envelope: TaskingEnvelope) -> TaskingUnit:
         """Create a scoped unit from a full envelope."""
-        scoped = {
-            k: v
-            for k, v in envelope.scope.items()
-            if k in envelope.need_to_know
-        }
+        scoped = {k: v for k, v in envelope.scope.items() if k in envelope.need_to_know}
         return cls(
             task_id=envelope.task_id,
             scoped_view=scoped,
@@ -96,7 +97,7 @@ class TaskResult:
     task_id: str
     output: Any
     suppressed: bool
-    suppression_reason: GateSuppressionReason | None = None
+    suppression_reason: GateErrorReason | GateSuppressionReason | None = None
     completed_at: float = field(default_factory=time.time)
 
     @property

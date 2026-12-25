@@ -7,14 +7,14 @@ and timestamp.  The ``NonceRegistry`` enforces one-time use.  The
 ``RecoverySignalVerifier`` combines both checks so that replayed or
 forged signals are unconditionally rejected.
 """
+
 from __future__ import annotations
 
 import hashlib
 import hmac
-import os
 import secrets
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Final
 
 

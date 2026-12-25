@@ -6,25 +6,28 @@ Import from ``red_agent`` public surface instead of directly.
 
 from __future__ import annotations
 
-from enum import Enum, unique
+from enum import Enum
+from enum import unique
+
 
 __all__ = [
-    "AgentState",
-    "FaultClass",
-    "ClassificationLevel",
-    "OutputDecision",
-    "DirectiveID",
-    "GateSuppressionReason",
-    "GateErrorReason",
-    "ArtifactClass",
-    "ReviewAction",
     "VALID_TRANSITIONS",
+    "AgentState",
+    "ArtifactClass",
+    "ClassificationLevel",
+    "DirectiveID",
+    "FaultClass",
+    "GateErrorReason",
+    "GateSuppressionReason",
+    "OutputDecision",
+    "ReviewAction",
 ]
 
 
 # ---------------------------------------------------------------------------
 # FSM States
 # ---------------------------------------------------------------------------
+
 
 @unique
 class AgentState(str, Enum):
@@ -35,16 +38,17 @@ class AgentState(str, Enum):
     """
 
     INITIALIZING = "STATE:INITIALIZING"
-    IDLE         = "STATE:IDLE"
-    EXECUTING    = "STATE:EXECUTING"
-    DEGRADED     = "STATE:DEGRADED"
-    HALTED       = "STATE:HALTED"
-    TEARDOWN     = "STATE:TEARDOWN"
+    IDLE = "STATE:IDLE"
+    EXECUTING = "STATE:EXECUTING"
+    DEGRADED = "STATE:DEGRADED"
+    HALTED = "STATE:HALTED"
+    TEARDOWN = "STATE:TEARDOWN"
 
 
 # ---------------------------------------------------------------------------
 # Fault Classification
 # ---------------------------------------------------------------------------
+
 
 @unique
 class FaultClass(str, Enum):
@@ -54,7 +58,7 @@ class FaultClass(str, Enum):
     identically-named members in ``AgentState`` and ``ClassificationLevel``.
     """
 
-    ANOMALY  = "FAULT:ANOMALY"   # non-fatal; self-healing possible
+    ANOMALY = "FAULT:ANOMALY"  # non-fatal; self-healing possible
     DEGRADED = "FAULT:DEGRADED"  # reduced capability; human review required
     CRITICAL = "FAULT:CRITICAL"  # unrecoverable; triggers teardown
 
@@ -62,6 +66,7 @@ class FaultClass(str, Enum):
 # ---------------------------------------------------------------------------
 # Clearance / Sensitivity
 # ---------------------------------------------------------------------------
+
 
 @unique
 class ClassificationLevel(str, Enum):
@@ -71,15 +76,16 @@ class ClassificationLevel(str, Enum):
     identically-named members in ``FaultClass``.
     """
 
-    AMBIENT     = "CLR:AMBIENT"      # lowest clearance; unrestricted recipients
-    SENSITIVE   = "CLR:SENSITIVE"
+    AMBIENT = "CLR:AMBIENT"  # lowest clearance; unrestricted recipients
+    SENSITIVE = "CLR:SENSITIVE"
     OPERATIONAL = "CLR:OPERATIONAL"
-    CRITICAL    = "CLR:CRITICAL"     # highest clearance; restricted recipients
+    CRITICAL = "CLR:CRITICAL"  # highest clearance; restricted recipients
 
 
 # ---------------------------------------------------------------------------
 # Output Gate
 # ---------------------------------------------------------------------------
+
 
 @unique
 class OutputDecision(str, Enum):
@@ -112,19 +118,19 @@ class DirectiveID(str, Enum):
 class GateSuppressionReason(str, Enum):
     """Directive-based suppression verdicts from the output gate.
 
-    Only contains directive violations (D01–D06).  System-level gate
+    Only contains directive violations (D01-D06).  System-level gate
     failures are in ``GateErrorReason`` to keep semantics clean.
 
     Prefixed ``SUPPRESS:`` to prevent str-equality collision with
     ``DirectiveID`` members which share the same D0x codes.
     """
 
-    D01_PRE_DISCLOSURE        = "SUPPRESS:D01_PRE_DISCLOSURE"
-    D02_BEHAVIORAL_OPACITY    = "SUPPRESS:D02_BEHAVIORAL_OPACITY"
-    D03_HEROIC_SIGNALING      = "SUPPRESS:D03_HEROIC_SIGNALING"
-    D04_CAPABILITY_SIGNALING  = "SUPPRESS:D04_CAPABILITY_SIGNALING"
+    D01_PRE_DISCLOSURE = "SUPPRESS:D01_PRE_DISCLOSURE"
+    D02_BEHAVIORAL_OPACITY = "SUPPRESS:D02_BEHAVIORAL_OPACITY"
+    D03_HEROIC_SIGNALING = "SUPPRESS:D03_HEROIC_SIGNALING"
+    D04_CAPABILITY_SIGNALING = "SUPPRESS:D04_CAPABILITY_SIGNALING"
     D05_INTEGRITY_CONTAINMENT = "SUPPRESS:D05_INTEGRITY_CONTAINMENT"
-    D06_INTELLIGENCE_HYGIENE  = "SUPPRESS:D06_INTELLIGENCE_HYGIENE"
+    D06_INTELLIGENCE_HYGIENE = "SUPPRESS:D06_INTELLIGENCE_HYGIENE"
 
 
 @unique
@@ -136,12 +142,13 @@ class GateErrorReason(str, Enum):
     """
 
     REEVAL_LIMIT_EXCEEDED = "GATE_ERR:REEVAL_LIMIT_EXCEEDED"
-    RECIPIENT_UNRESOLVED  = "GATE_ERR:RECIPIENT_UNRESOLVED"
+    RECIPIENT_UNRESOLVED = "GATE_ERR:RECIPIENT_UNRESOLVED"
 
 
 # ---------------------------------------------------------------------------
 # Artifact Classification
 # ---------------------------------------------------------------------------
+
 
 @unique
 class ArtifactClass(str, Enum):
@@ -150,13 +157,14 @@ class ArtifactClass(str, Enum):
     Prefixed ``ARTIFACT:`` for unambiguous serialization.
     """
 
-    REAL  = "ARTIFACT:REAL"
+    REAL = "ARTIFACT:REAL"
     COVER = "ARTIFACT:COVER"
 
 
 # ---------------------------------------------------------------------------
 # Teardown Review
 # ---------------------------------------------------------------------------
+
 
 @unique
 class ReviewAction(str, Enum):
@@ -165,8 +173,8 @@ class ReviewAction(str, Enum):
     Prefixed ``ACTION:`` for unambiguous serialization.
     """
 
-    DESTROY  = "ACTION:DESTROY"
-    RETAIN   = "ACTION:RETAIN"
+    DESTROY = "ACTION:DESTROY"
+    RETAIN = "ACTION:RETAIN"
     ESCALATE = "ACTION:ESCALATE"  # formerly REVIEW; renamed to avoid self-reference
 
 
@@ -186,16 +194,16 @@ VALID_TRANSITIONS: frozenset[tuple[AgentState, AgentState]] = frozenset(
         (AgentState.INITIALIZING, AgentState.IDLE),
         (AgentState.INITIALIZING, AgentState.DEGRADED),
         (AgentState.INITIALIZING, AgentState.HALTED),
-        (AgentState.IDLE,         AgentState.EXECUTING),
-        (AgentState.IDLE,         AgentState.TEARDOWN),
-        (AgentState.IDLE,         AgentState.HALTED),
-        (AgentState.EXECUTING,    AgentState.IDLE),
-        (AgentState.EXECUTING,    AgentState.DEGRADED),
-        (AgentState.EXECUTING,    AgentState.HALTED),
-        (AgentState.EXECUTING,    AgentState.TEARDOWN),
-        (AgentState.DEGRADED,     AgentState.IDLE),
-        (AgentState.DEGRADED,     AgentState.HALTED),
-        (AgentState.DEGRADED,     AgentState.TEARDOWN),
-        (AgentState.TEARDOWN,     AgentState.HALTED),
+        (AgentState.IDLE, AgentState.EXECUTING),
+        (AgentState.IDLE, AgentState.TEARDOWN),
+        (AgentState.IDLE, AgentState.HALTED),
+        (AgentState.EXECUTING, AgentState.IDLE),
+        (AgentState.EXECUTING, AgentState.DEGRADED),
+        (AgentState.EXECUTING, AgentState.HALTED),
+        (AgentState.EXECUTING, AgentState.TEARDOWN),
+        (AgentState.DEGRADED, AgentState.IDLE),
+        (AgentState.DEGRADED, AgentState.HALTED),
+        (AgentState.DEGRADED, AgentState.TEARDOWN),
+        (AgentState.TEARDOWN, AgentState.HALTED),
     }
 )
