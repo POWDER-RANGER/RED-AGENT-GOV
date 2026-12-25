@@ -14,22 +14,14 @@ import json
 import sys
 import threading
 import time
-from dataclasses import asdict, dataclass, field
-from enum import Enum
+from dataclasses import asdict
+from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
+from typing import TextIO
 
 from ..utils.crypto import sha256
-
-
-# -- Fault taxonomy -------------------------------------------------------
-
-
-class FaultClass(str, Enum):
-    """Three-level severity taxonomy."""
-
-    CRITICAL = "FAULT_CLASS_CRITICAL"
-    DEGRADED = "FAULT_CLASS_DEGRADED"
-    ANOMALY = "FAULT_CLASS_ANOMALY"
+from .constants import FaultClass
 
 
 # -- Audit entry ----------------------------------------------------------
@@ -82,7 +74,7 @@ class AuditStore:
         self._in_memory: list[AuditEntry] = []
         self._sealed = False
         self._file_ok = False
-        self._fh = None
+        self._fh: TextIO | None = None
         self._open_file()
 
     # -- private helpers --------------------------------------------------

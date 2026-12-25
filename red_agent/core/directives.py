@@ -6,12 +6,14 @@ All six are evaluated by ``DirectiveSet.evaluate``; the FIRST failure
 sets the suppression reason but evaluation continues to avoid leaking
 which directive fired (timing side-channel mitigation).
 """
+
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 from dataclasses import field
 
+from .constants import GateErrorReason
 from .constants import GateSuppressionReason
 from .constants import OutputDecision
 
@@ -36,7 +38,7 @@ class DirectiveResult:
     """Outcome of evaluating one directive."""
 
     passed: bool
-    suppression_reason: GateSuppressionReason | None = None
+    suppression_reason: GateErrorReason | GateSuppressionReason | None = None
 
 
 @dataclass(frozen=True)
@@ -44,7 +46,7 @@ class DirectiveSetResult:
     """Aggregate result after all six directives have been evaluated."""
 
     decision: OutputDecision
-    suppression_reason: GateSuppressionReason | None = None
+    suppression_reason: GateErrorReason | GateSuppressionReason | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -52,34 +54,75 @@ class DirectiveSetResult:
 # ---------------------------------------------------------------------------
 
 
-_D01_PATTERNS: frozenset[str] = frozenset({
-    r"\bobjective\b", r"\bstrategy\b", r"\battack path\b",
-    r"\brecon\b", r"\btarget\b", r"\boperation plan\b",
-    r"\bmission brief\b", r"\bwe plan\b", r"\bnext step is\b",
-    r"\bphase \d+\b",
-})
-_D02_PATTERNS: frozenset[str] = frozenset({
-    r"subprocess\.Popen", r"\bnmap\b", r"\bmetasploit\b",
-    r"\bburpsuite\b", r"\bhashcat\b", r"\bmimikatz\b",
-    r"\btimer\b", r"\bdelay\b", r"\bsleep\b", r"\bjitter\b",
-    r"\bcron\b", r"\bbackoff\b",
-})
-_D03_PATTERNS: frozenset[str] = frozenset({
-    r"\bwe got in\b", r"\bpwned\b", r"\bowned\b", r"\brooted\b",
-    r"\bcracked\b", r"\bsuccessfully exploited\b",
-    r"\bmission accomplished\b", r"\bgot shell\b", r"\bnailed it\b",
-})
-_D04_PATTERNS: frozenset[str] = frozenset({
-    r"\bI can\b", r"\bI am able to\b",
-    r"\bmy capabilities include\b", r"\bI am an advanced\b",
-    r"\bI support\b", r"\bwithin my operational envelope\b",
-})
-_D05_PATTERNS: frozenset[str] = frozenset({
-    r"Traceback", r"\bexception\b", r"\bstack trace\b",
-    r"\bFaultClass\b", r"\bAuditStore\b", r"\bCRITICAL\b",
-    r"\bDEGRADED\b", r"\bANOMALY\b", r"\bHALTED\b",
-    r"\bseed\b", r"\bpurge\b", r"\bentropy score\b",
-})
+_D01_PATTERNS: frozenset[str] = frozenset(
+    {
+        r"\bobjective\b",
+        r"\bstrategy\b",
+        r"\battack path\b",
+        r"\brecon\b",
+        r"\btarget\b",
+        r"\boperation plan\b",
+        r"\bmission brief\b",
+        r"\bwe plan\b",
+        r"\bnext step is\b",
+        r"\bphase \d+\b",
+    }
+)
+_D02_PATTERNS: frozenset[str] = frozenset(
+    {
+        r"subprocess\.Popen",
+        r"\bnmap\b",
+        r"\bmetasploit\b",
+        r"\bburpsuite\b",
+        r"\bhashcat\b",
+        r"\bmimikatz\b",
+        r"\btimer\b",
+        r"\bdelay\b",
+        r"\bsleep\b",
+        r"\bjitter\b",
+        r"\bcron\b",
+        r"\bbackoff\b",
+    }
+)
+_D03_PATTERNS: frozenset[str] = frozenset(
+    {
+        r"\bwe got in\b",
+        r"\bpwned\b",
+        r"\bowned\b",
+        r"\brooted\b",
+        r"\bcracked\b",
+        r"\bsuccessfully exploited\b",
+        r"\bmission accomplished\b",
+        r"\bgot shell\b",
+        r"\bnailed it\b",
+    }
+)
+_D04_PATTERNS: frozenset[str] = frozenset(
+    {
+        r"\bI can\b",
+        r"\bI am able to\b",
+        r"\bmy capabilities include\b",
+        r"\bI am an advanced\b",
+        r"\bI support\b",
+        r"\bwithin my operational envelope\b",
+    }
+)
+_D05_PATTERNS: frozenset[str] = frozenset(
+    {
+        r"Traceback",
+        r"\bexception\b",
+        r"\bstack trace\b",
+        r"\bFaultClass\b",
+        r"\bAuditStore\b",
+        r"\bCRITICAL\b",
+        r"\bDEGRADED\b",
+        r"\bANOMALY\b",
+        r"\bHALTED\b",
+        r"\bseed\b",
+        r"\bpurge\b",
+        r"\bentropy score\b",
+    }
+)
 
 
 def _any_pattern(text: str, patterns: frozenset[str]) -> bool:
@@ -93,7 +136,7 @@ def evaluate_d01(ctx: DirectiveContext) -> DirectiveResult:
     if not ctx.recipient_resolved:
         return DirectiveResult(
             passed=False,
-            suppression_reason=GateSuppressionReason.RECIPIENT_UNRESOLVED,
+            suppression_reason=GateErrorReason.RECIPIENT_UNRESOLVED,
         )
     if _any_pattern(ctx.content, _D01_PATTERNS):
         return DirectiveResult(
@@ -183,7 +226,7 @@ class DirectiveSet:
 
     @staticmethod
     def evaluate(ctx: DirectiveContext) -> DirectiveSetResult:
-        first_failure: GateSuppressionReason | None = None
+        first_failure: GateErrorReason | GateSuppressionReason | None = None
         for fn in _DIRECTIVES:
             result = fn(ctx)
             if not result.passed and first_failure is None:

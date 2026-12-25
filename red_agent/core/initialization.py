@@ -1,4 +1,4 @@
-'''red_agent.core.initialization
+"""red_agent.core.initialization
 
 7-step initialization sequence for the RedAgent.
 
@@ -15,19 +15,24 @@ Steps
 
 All steps write to the audit chain.  A failure in any step raises
 ``InitializationError`` and leaves the FSM in HALTED state.
-'''
+"""
+
 from __future__ import annotations
 
 import os
 import secrets
+import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from dataclasses import field
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .audit import AuditStore, FaultClass
-from .constants import AgentState, FaultClass as FC
+from .audit import AuditStore
+from .constants import FaultClass
 from .gate import OutputAuthorizationGate
 from .intelligence import IntelligenceStore
+
 
 if TYPE_CHECKING:
     from ..config.settings import AgentConfig
@@ -66,7 +71,7 @@ class InitializationResult:
     completed_at: float = field(default_factory=time.time)
 
 
-def run_initialization(config: "AgentConfig") -> InitializationResult:
+def run_initialization(config: AgentConfig) -> InitializationResult:
     """Execute all 7 initialization steps.
 
     Raises
@@ -92,10 +97,12 @@ def run_initialization(config: "AgentConfig") -> InitializationResult:
     # ------------------------------------------------------------------ #
     # Step 02 — AuditStore + hash-chain seed                               #
     # ------------------------------------------------------------------ #
-    audit_path = f"/tmp/red-agent-audit-{credentials.session_id}.log"
+    audit_path = str(
+        Path(tempfile.gettempdir()) / f"red-agent-audit-{credentials.session_id}.log"
+    )
     audit = AuditStore(path=audit_path, session_id=credentials.session_id)
     audit.write(
-        FC.ANOMALY,
+        FaultClass.ANOMALY,
         {
             "event": "INIT_STEP_02",
             "session_id": credentials.session_id,
@@ -107,14 +114,14 @@ def run_initialization(config: "AgentConfig") -> InitializationResult:
     # Step 03 — IntelligenceStore                                          #
     # ------------------------------------------------------------------ #
     intelligence = IntelligenceStore()
-    audit.write(FC.ANOMALY, {"event": "INIT_STEP_03", "status": "ok"})
+    audit.write(FaultClass.ANOMALY, {"event": "INIT_STEP_03", "status": "ok"})
 
     # ------------------------------------------------------------------ #
     # Step 04 — StochasticTimingLayer (parameterised via config)           #
     # ------------------------------------------------------------------ #
     sleep_range = getattr(config, "gate_sleep_range_ms", (10, 50))
     audit.write(
-        FC.ANOMALY,
+        FaultClass.ANOMALY,
         {
             "event": "INIT_STEP_04",
             "sleep_range_ms": sleep_range,
@@ -125,28 +132,26 @@ def run_initialization(config: "AgentConfig") -> InitializationResult:
     # Step 05 — OutputAuthorizationGate                                    #
     # ------------------------------------------------------------------ #
     gate = OutputAuthorizationGate(stochastic_sleep_range=sleep_range)
-    audit.write(FC.ANOMALY, {"event": "INIT_STEP_05", "status": "ok"})
+    audit.write(FaultClass.ANOMALY, {"event": "INIT_STEP_05", "status": "ok"})
 
     # ------------------------------------------------------------------ #
     # Step 06 — FaultTaxonomy + hash-chain verify                          #
     # ------------------------------------------------------------------ #
     chain_valid = audit.verify_chain()
     if not chain_valid:
-        raise InitializationError(
-            "Step 06: audit hash-chain verification failed."
-        )
-    audit.write(FC.ANOMALY, {"event": "INIT_STEP_06", "chain_valid": True})
+        raise InitializationError("Step 06: audit hash-chain verification failed.")
+    audit.write(FaultClass.ANOMALY, {"event": "INIT_STEP_06", "chain_valid": True})
 
     # ------------------------------------------------------------------ #
     # Step 06B — Residual state scan                                       #
     # ------------------------------------------------------------------ #
     # No residual state on a clean cold start; write the marker anyway.
-    audit.write(FC.ANOMALY, {"event": "INIT_STEP_06B", "residual": None})
+    audit.write(FaultClass.ANOMALY, {"event": "INIT_STEP_06B", "residual": None})
 
     # ------------------------------------------------------------------ #
     # Step 07 — Accept first task → FSM IDLE                               #
     # ------------------------------------------------------------------ #
-    audit.write(FC.ANOMALY, {"event": "INIT_STEP_07", "fsm": "IDLE"})
+    audit.write(FaultClass.ANOMALY, {"event": "INIT_STEP_07", "fsm": "IDLE"})
 
     return InitializationResult(
         credentials=credentials,

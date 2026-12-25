@@ -6,12 +6,16 @@ All valid (from, to) transitions are defined in constants.VALID_TRANSITIONS.
 Every transition is written to the audit chain. Invalid transitions raise
 InvalidTransitionError without modifying state.
 """
+
 from __future__ import annotations
 
 import threading
 from typing import TYPE_CHECKING
 
-from .constants import AgentState, FaultClass, VALID_TRANSITIONS
+from .constants import VALID_TRANSITIONS
+from .constants import AgentState
+from .constants import FaultClass
+
 
 if TYPE_CHECKING:
     from .audit import AuditStore
@@ -26,7 +30,7 @@ class AgentFSM:
 
     def __init__(
         self,
-        audit: "AuditStore",
+        audit: AuditStore,
         initial_state: AgentState = AgentState.INITIALIZING,
     ) -> None:
         self._state = initial_state

@@ -8,9 +8,12 @@ Import from ``red_agent`` public surface instead of directly.
 
 from __future__ import annotations
 
-from enum import Enum, unique
+from enum import Enum
+from enum import unique
+
 
 __all__ = [
+    "VALID_TRANSITIONS",
     "AgentState",
     "ArtifactClass",
     "ClassificationLevel",
@@ -20,7 +23,6 @@ __all__ = [
     "GateSuppressionReason",
     "OutputDecision",
     "ReviewAction",
-    "VALID_TRANSITIONS",
 ]
 
 

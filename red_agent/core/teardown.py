@@ -19,12 +19,15 @@ from __future__ import annotations
 
 import contextlib
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from dataclasses import field
 from typing import TYPE_CHECKING
 
-from .constants import FaultClass as FC, ReviewAction
+from .constants import FaultClass
+from .constants import ReviewAction
 from .intelligence import IntelligenceStore
 from .recovery import RecoverySignalVerifier
+
 
 if TYPE_CHECKING:
     from .audit import AuditStore
@@ -45,7 +48,7 @@ class TeardownResult:
 
 
 def run_teardown(
-    audit: "AuditStore",
+    audit: AuditStore,
     intelligence: IntelligenceStore,
     verifier: RecoverySignalVerifier | None = None,
 ) -> TeardownResult:
@@ -63,19 +66,21 @@ def run_teardown(
     # ------------------------------------------------------------------ #
     # Step 01 — Record teardown start                                     #
     # ------------------------------------------------------------------ #
-    audit.write(FC.ANOMALY, {"event": "TEARDOWN_STEP_01", "status": "initiated"})
+    audit.write(
+        FaultClass.ANOMALY, {"event": "TEARDOWN_STEP_01", "status": "initiated"}
+    )
 
     # ------------------------------------------------------------------ #
     # Step 02 — Drain task queue (no-op in this impl; FSM is synchronous) #
     # ------------------------------------------------------------------ #
-    audit.write(FC.ANOMALY, {"event": "TEARDOWN_STEP_02", "queued": 0})
+    audit.write(FaultClass.ANOMALY, {"event": "TEARDOWN_STEP_02", "queued": 0})
 
     # ------------------------------------------------------------------ #
     # Step 03 — Flush and verify audit hash-chain                         #
     # ------------------------------------------------------------------ #
     chain_valid = audit.verify_chain()
     audit.write(
-        FC.ANOMALY,
+        FaultClass.ANOMALY,
         {"event": "TEARDOWN_STEP_03", "chain_valid": chain_valid},
     )
 
@@ -92,7 +97,7 @@ def run_teardown(
             retained += 1
     intelligence.purge()
     audit.write(
-        FC.ANOMALY,
+        FaultClass.ANOMALY,
         {
             "event": "TEARDOWN_STEP_04",
             "destroyed": destroyed,
@@ -104,20 +109,20 @@ def run_teardown(
     # Step 05 — Purge credentials / zeroise secure memory                 #
     # ------------------------------------------------------------------ #
     # Credential zeroing is handled by the caller clearing the PSK buffer.
-    audit.write(FC.ANOMALY, {"event": "TEARDOWN_STEP_05", "status": "ok"})
+    audit.write(FaultClass.ANOMALY, {"event": "TEARDOWN_STEP_05", "status": "ok"})
 
     # ------------------------------------------------------------------ #
     # Step 06 — Purge nonce registry                                      #
     # ------------------------------------------------------------------ #
     if verifier is not None:
         verifier.teardown()
-    audit.write(FC.ANOMALY, {"event": "TEARDOWN_STEP_06", "status": "ok"})
+    audit.write(FaultClass.ANOMALY, {"event": "TEARDOWN_STEP_06", "status": "ok"})
 
     # ------------------------------------------------------------------ #
     # Step 07 — Final HALTED record + seal chain                          #
     # ------------------------------------------------------------------ #
     audit.write(
-        FC.ANOMALY,
+        FaultClass.ANOMALY,
         {"event": "TEARDOWN_STEP_07", "fsm": "HALTED", "chain_sealed": True},
     )
     return TeardownResult(
@@ -136,7 +141,7 @@ class UngracefulTerminationHandler:
 
     def __init__(
         self,
-        audit: "AuditStore",
+        audit: AuditStore,
         intelligence: IntelligenceStore,
     ) -> None:
         self._audit = audit
@@ -148,6 +153,6 @@ class UngracefulTerminationHandler:
             self._intelligence.purge()
         with contextlib.suppress(Exception):
             self._audit.write(
-                FC.CRITICAL,
+                FaultClass.CRITICAL,
                 {"event": "UNGRACEFUL_TERMINATION", "fsm": "HALTED"},
             )

@@ -22,16 +22,13 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install ruff mypy black
+          pip install ruff mypy
 
       - name: Run Ruff linter
         run: ruff check red_agent/ --output-format=github
 
       - name: Run Ruff formatter check
         run: ruff format red_agent/ --check --diff
-
-      - name: Run Black formatter check
-        run: black red_agent/ --check --diff
 
       - name: Run Mypy type checker
         run: mypy red_agent/ --install-types --non-interactive

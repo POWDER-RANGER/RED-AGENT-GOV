@@ -33,6 +33,7 @@ from .tasking import TaskExecutorFn, TaskingEnvelope, TaskingUnit, TaskResult
 from .teardown import TeardownResult, UngracefulTerminationHandler, run_teardown
 
 __all__ = [
+    "VALID_TRANSITIONS",
     "AgentFSM",
     "AgentState",
     "ArtifactClass",
@@ -63,7 +64,6 @@ __all__ = [
     "TeardownResult",
     "ThreatModelEntry",
     "UngracefulTerminationHandler",
-    "VALID_TRANSITIONS",
     "generate_recovery_signal",
     "run_initialization",
     "run_teardown",

@@ -7,6 +7,7 @@ Provides:
 - ``verify_hmac``  - constant-time comparison of expected vs received tag
 - ``secure_zero``  - best-effort in-process memory zeroing for seed buffers
 """
+
 from __future__ import annotations
 
 import ctypes

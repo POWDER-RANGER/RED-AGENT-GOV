@@ -8,15 +8,19 @@ directive battery, optionally introduces a stochastic timing delay, then
 re-evaluates up to ``MAX_REEVALS`` times.  Exceeding the re-evaluation limit
 is itself a suppression condition.
 """
+
 from __future__ import annotations
 
-import time
 import random
-from dataclasses import dataclass, field
-from typing import Any
+import time
+from dataclasses import dataclass
+from dataclasses import field
 
-from .constants import GateSuppressionReason, OutputDecision
-from .directives import DirectiveContext, DirectiveSet
+from .constants import GateErrorReason
+from .constants import GateSuppressionReason
+from .constants import OutputDecision
+from .directives import DirectiveContext
+from .directives import DirectiveSet
 
 
 #: Maximum number of re-evaluations before forcing suppression.
@@ -31,7 +35,7 @@ class GateSnapshot:
     recipient_resolved: bool
     fault_active: bool
     artifact_filter_results: dict[str, bool] = field(default_factory=dict)
-    timestamp_ns: int = field(default_factory=lambda: time.monotonic_ns())
+    timestamp_ns: int = field(default_factory=time.monotonic_ns)
 
 
 @dataclass(frozen=True)
@@ -39,7 +43,7 @@ class GateEvaluation:
     """The verdict returned by the gate after full directive evaluation."""
 
     decision: OutputDecision
-    suppression_reason: GateSuppressionReason | None = None
+    suppression_reason: GateErrorReason | GateSuppressionReason | None = None
     reeval_count: int = 0
     snapshot: GateSnapshot | None = None
 
@@ -98,7 +102,9 @@ class OutputAuthorizationGate:
         reeval_count = 0
         result = DirectiveSet.evaluate(ctx)
 
-        while result.decision == OutputDecision.SUPPRESSED and reeval_count < MAX_REEVALS:
+        while (
+            result.decision == OutputDecision.SUPPRESSED and reeval_count < MAX_REEVALS
+        ):
             self._stochastic_sleep()
             reeval_count += 1
             result = DirectiveSet.evaluate(ctx)
@@ -106,7 +112,7 @@ class OutputAuthorizationGate:
         if reeval_count >= MAX_REEVALS and result.decision == OutputDecision.SUPPRESSED:
             return GateEvaluation(
                 decision=OutputDecision.SUPPRESSED,
-                suppression_reason=GateSuppressionReason.REEVAL_LIMIT_EXCEEDED,
+                suppression_reason=GateErrorReason.REEVAL_LIMIT_EXCEEDED,
                 reeval_count=reeval_count,
                 snapshot=snapshot,
             )
