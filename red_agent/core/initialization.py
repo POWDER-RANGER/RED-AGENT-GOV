@@ -57,7 +57,7 @@ def _score_entropy(entropy_bytes: bytes) -> float:
     if not entropy_bytes:
         return 0.0
     unique = len(set(entropy_bytes))
-    return unique / 256.0
+    return unique / min(len(entropy_bytes), 256)
 
 
 @dataclass
